@@ -131,6 +131,8 @@ try {
   if ($paymentMode === 'pay_on_delivery') {
     require_once __DIR__ . '/lib/order-payment.php';
     $mailResult = hgay_order_ensure_confirmation_email($pdo, $orderId);
+    require_once __DIR__ . '/lib/teampos.php';
+    hgay_teampos_push_order_safe($pdo, $orderId);
 
     $redirect = site_url('order-confirmed?order=' . $orderId . '&token=' . rawurlencode($accessToken));
     if (!$mailResult['ok']) {

@@ -99,6 +99,8 @@ function hgay_order_mark_paid(PDO $pdo, int $orderId, string $paymentRef, ?float
 
     if (($existing['status'] ?? '') === 'paid') {
         $email = hgay_order_ensure_confirmation_email($pdo, $orderId);
+        require_once __DIR__ . '/teampos.php';
+        hgay_teampos_push_order_safe($pdo, $orderId);
         $stmt = $pdo->prepare('SELECT id, name, email, quantity, amount_pesewas, currency, paystack_reference FROM orders WHERE id = ?');
         $stmt->execute([$orderId]);
         $order = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -129,12 +131,16 @@ function hgay_order_mark_paid(PDO $pdo, int $orderId, string $paymentRef, ?float
     ");
     $stmt->execute([':ref' => $paymentRef, ':id' => $orderId]);
     if ($stmt->rowCount() < 1) {
-        // Another request may have just marked it paid — still ensure email.
+        // Another request may have just marked it paid — still ensure email + TeamPOS push.
         $email = hgay_order_ensure_confirmation_email($pdo, $orderId);
         $stmt = $pdo->prepare('SELECT id, name, email, quantity, amount_pesewas, currency, paystack_reference, status FROM orders WHERE id = ?');
         $stmt->execute([$orderId]);
         $order = $stmt->fetch(PDO::FETCH_ASSOC);
         $alreadyPaid = is_array($order) && ($order['status'] ?? '') === 'paid';
+        if ($alreadyPaid) {
+            require_once __DIR__ . '/teampos.php';
+            hgay_teampos_push_order_safe($pdo, $orderId);
+        }
 
         return [
             'updated' => false,
@@ -144,6 +150,8 @@ function hgay_order_mark_paid(PDO $pdo, int $orderId, string $paymentRef, ?float
     }
 
     $email = hgay_order_ensure_confirmation_email($pdo, $orderId);
+    require_once __DIR__ . '/teampos.php';
+    hgay_teampos_push_order_safe($pdo, $orderId);
 
     $stmt = $pdo->prepare('SELECT id, name, email, quantity, amount_pesewas, currency, paystack_reference FROM orders WHERE id = ?');
     $stmt->execute([$orderId]);
